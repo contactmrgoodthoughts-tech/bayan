@@ -427,6 +427,7 @@ table.recap .ar-inline{font-size:22px; line-height:1.6;}
     <div style="height:6px"></div>
     <div id="trackNav"></div>
     <div class="legend" id="syncBadge" style="padding:0 8px;"></div>
+    <div style="padding:2px 8px 8px;display:flex;gap:6px;flex-wrap:wrap;"><button class="btn-mini" id="expBtn" type="button" style="font-size:12px;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);">📤 Exporter ma progression</button><button class="btn-mini" id="impBtn" type="button" style="font-size:12px;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);">📥 Importer</button></div>
     <button class="themebtn" id="themeBtn">🌓 Thème clair / sombre</button>
   </nav>
   <div class="hamburger" id="hamburger">☰ Menu</div>
@@ -470,6 +471,38 @@ state.qcm = state.qcm || {};
 state.unlocked = state.unlocked || {};
 state.visits[todayStr()] = true;
 saveState(true);
+
+
+
+// ---------- Export / import manuel de la progression (copier-coller) ----------
+function progEncode(){ var j=JSON.stringify(state); return "BAYAN1:"+btoa(unescape(encodeURIComponent(j))); }
+function progDecode(s){ s=String(s||"").trim(); var i=s.indexOf("BAYAN1:"); if(i<0) return null; s=s.slice(i+7).replace(/\s+/g,""); try{ return JSON.parse(decodeURIComponent(escape(atob(s)))); }catch(e){ return null; } }
+function progModal(title,intro,withInput,value,onOk,okLabel){
+  var o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
+  var b=document.createElement("div"); b.style.cssText="background:var(--panel,#fff);color:var(--ink,#111);border-radius:16px;padding:16px;max-width:520px;width:100%;max-height:85vh;overflow:auto;";
+  b.innerHTML='<div style="font-weight:800;font-size:17px;margin-bottom:6px;">'+title+'</div><div style="font-size:14px;line-height:1.45;margin-bottom:8px;">'+intro+'</div>';
+  var ta=document.createElement("textarea"); ta.style.cssText="width:100%;height:130px;font-size:12px;border-radius:10px;padding:8px;box-sizing:border-box;background:var(--bg,#fff);color:var(--ink,#111);border:1px solid var(--line,#ccc);"; ta.value=value||""; b.appendChild(ta);
+  var msg=document.createElement("div"); msg.style.cssText="font-size:13px;margin:6px 0;min-height:18px;"; b.appendChild(msg);
+  var row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;justify-content:flex-end;";
+  var c=document.createElement("button"); c.textContent="Fermer"; c.style.cssText="padding:9px 14px;border-radius:10px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font-weight:700;"; c.onclick=function(){ o.remove(); };
+  var k=document.createElement("button"); k.textContent=okLabel; k.style.cssText="padding:9px 14px;border-radius:10px;border:0;background:#0f4d3d;color:#fff;font-weight:800;"; k.onclick=function(){ onOk(ta,msg,o); };
+  row.appendChild(c); row.appendChild(k); b.appendChild(row); o.appendChild(b); document.body.appendChild(o);
+  setTimeout(function(){ ta.focus(); if(!withInput){ ta.select(); } },50);
+}
+document.getElementById("expBtn").onclick=function(){
+  progModal("📤 Exporter ma progression","Touche <b>Copier</b>, puis colle ce code dans l'autre version de l'appli (Importer). Tu peux aussi te l'envoyer par message.",false,progEncode(),function(ta,msg){
+    ta.select();
+    var done=function(){ msg.textContent="✅ Copié. Colle-le dans l'autre appli."; };
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(ta.value).then(done,function(){ try{ document.execCommand("copy"); done(); }catch(e){ msg.textContent="Sélectionne le texte et copie-le à la main."; } }); }
+    else { try{ document.execCommand("copy"); done(); }catch(e){ msg.textContent="Sélectionne le texte et copie-le à la main."; } }
+  },"Copier");
+};
+document.getElementById("impBtn").onclick=function(){
+  progModal("📥 Importer une progression","Colle ici le code copié depuis l'autre version. Rien n'est effacé : les deux progressions sont fusionnées, la plus récente gagne pour chaque réponse.",true,"",function(ta,msg,o){
+    var r=progDecode(ta.value); if(!r){ msg.textContent="❌ Code non reconnu. Recopie-le en entier."; return; }
+    try{ mergeIncoming(r); saveState(); msg.textContent="✅ Progression importée."; setTimeout(function(){ o.remove(); location.reload(); },900); }catch(e){ msg.textContent="❌ Import impossible."; }
+  },"Importer");
+};
 
 // ---------- Cloud sync across devices (Claude artifact "db" capability) ----------
 // Works only when this page runs as a published claude.ai artifact (signed in).
